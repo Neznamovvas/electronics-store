@@ -1,0 +1,102 @@
+erDiagram
+    CUSTOMERS ||--|| CUSTOMER_PROFILES : "1:1"
+    CUSTOMERS ||--o{ ORDERS : "1:M"
+    CUSTOMERS ||--o{ REVIEWS : "1:M"
+    CATEGORIES ||--o{ PRODUCTS : "1:M"
+    MANUFACTURERS ||--o{ PRODUCTS : "1:M"
+    PRODUCTS ||--o{ ORDER_ITEMS : "1:M"
+    PRODUCTS ||--o{ STOCK_MOVEMENTS : "1:M"
+    PRODUCTS ||--o{ REVIEWS : "1:M"
+    ORDERS ||--|{ ORDER_ITEMS : "1:M"
+    ORDERS ||--o{ PAYMENTS : "1:M"
+    ORDERS ||--o{ SHIPMENTS : "1:M"
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : "1:M (audit)"
+
+    CUSTOMERS {
+        int customer_id PK
+        varchar email UK
+        varchar full_name
+        varchar phone
+        timestamp created_at
+    }
+    CUSTOMER_PROFILES {
+        int customer_id PK,FK
+        date birth_date
+        varchar loyalty_level
+        int bonus_points
+        varchar preferred_contact
+    }
+    CATEGORIES {
+        int category_id PK
+        varchar name UK
+        text description
+    }
+    MANUFACTURERS {
+        int manufacturer_id PK
+        varchar name UK
+        varchar country
+    }
+    PRODUCTS {
+        int product_id PK
+        varchar name
+        int category_id FK
+        int manufacturer_id FK
+        numeric price
+        int stock_qty
+        varchar sku UK
+    }
+    STOCK_MOVEMENTS {
+        bigint movement_id PK
+        int product_id FK
+        varchar movement_type
+        int quantity
+        timestamp movement_date
+        int reference_order
+        text comment
+    }
+    ORDERS {
+        int order_id PK
+        int customer_id FK
+        varchar status
+        varchar delivery_address
+        timestamp created_at
+        numeric total_amount
+    }
+    ORDER_ITEMS {
+        int order_id PK,FK
+        int product_id PK,FK
+        int quantity
+        numeric unit_price
+    }
+    PAYMENTS {
+        bigint payment_id PK
+        int order_id FK
+        timestamp payment_date
+        numeric amount
+        varchar method
+        varchar payment_status
+    }
+    SHIPMENTS {
+        bigint shipment_id PK
+        int order_id FK
+        timestamp shipped_at
+        timestamp delivered_at
+        varchar carrier
+        varchar tracking_number
+        varchar shipment_status
+    }
+    REVIEWS {
+        bigint review_id PK
+        int product_id FK
+        int customer_id FK
+        smallint rating
+        text comment
+        timestamp created_at
+    }
+    ORDER_STATUS_HISTORY {
+        bigint history_id PK
+        int order_id FK
+        varchar old_status
+        varchar new_status
+        timestamp changed_at
+    }
