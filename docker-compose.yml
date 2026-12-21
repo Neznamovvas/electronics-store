@@ -1,0 +1,130 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-coursework}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db:/db:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-coursework}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db_init:
+    image: postgres:16
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:-app_password}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGDATABASE: ${POSTGRES_DB:-coursework}
+      PGHOST: db
+    volumes:
+      - ./db:/db:ro
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        for f in \
+          /db/schema/schema.sql \
+          /db/data/data.sql \
+          /db/data/data_extended.sql \
+          /db/migrations/migration_001.sql \
+          /db/logic/audit.sql \
+          /db/logic/functions_procedures.sql \
+          /db/logic/triggers.sql \
+          /db/logic/transactions.sql \
+          /db/analytics/analytics.sql \
+          /db/analytics/views_analytics.sql ; do
+          echo "==> $$f"
+          psql -v ON_ERROR_STOP=1 -f "$$f"
+        done
+        echo "==> roles.sql"
+        psql -v ON_ERROR_STOP=1 -v app_password="$$APP_USER_PASSWORD" -f /db/security/roles.sql
+        echo "DB initialized"
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      db_init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://app_user:${APP_USER_PASSWORD:-app_password}@db:5432/${POSTGRES_DB:-coursework}
+      APP_ENV: ${APP_ENV:-dev}
+      POOL_MIN: ${POOL_MIN:-1}
+      POOL_MAX: ${POOL_MAX:-10}
+      RETRY_ATTEMPTS: ${RETRY_ATTEMPTS:-3}
+    ports:
+      - "8000:8000"
+
+  tests_sql:
+    image: postgres:16
+    depends_on:
+      db:
+        condition: service_healthy
+      db_init:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGDATABASE: ${POSTGRES_DB:-coursework}
+      PGHOST: db
+    volumes:
+      - ./db:/db:ro
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        for f in \
+          /db/tests/constraints_test.sql \
+          /db/tests/business_test.sql \
+          /db/tests/transactions_atomicity_test.sql \
+          /db/tests/analytics_expected_test.sql ; do
+          echo "==> SQL: $$f"
+          psql -v ON_ERROR_STOP=1 -f "$$f"
+        done
+        echo "SQL TESTS PASSED"
+    restart: "no"
+
+  tests_py:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      db_init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://app_user:${APP_USER_PASSWORD:-app_password}@db:5432/${POSTGRES_DB:-coursework}
+      APP_ENV: test
+      PYTHONPATH: /app
+    working_dir: /app
+    volumes:
+      - ./app/tests:/app/tests:ro
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        python -m pytest /app/tests -q
+        echo "PYTEST PASSED"
+    restart: "no"
+
+volumes:
+  pgdata:
