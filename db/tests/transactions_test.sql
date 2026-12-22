@@ -47,7 +47,6 @@ EXCEPTION WHEN OTHERS THEN
     RAISE NOTICE 'Expected failure: %', SQLERRM;
 END $$;
 
--- Проверяем, что ничего не изменилось (полный откат)
 SELECT
     (SELECT COUNT(*) FROM orders)      = s.orders_cnt AS orders_ok,
     (SELECT COUNT(*) FROM order_items) = s.items_cnt  AS items_ok,
