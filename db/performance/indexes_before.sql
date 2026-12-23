@@ -31,14 +31,3 @@ WHERE o.status <> 'cancelled'
 GROUP BY p.product_id, p.name
 ORDER BY sold DESC
 LIMIT 20;
-
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT c.customer_id, c.full_name, SUM(o.total_amount) AS total
-FROM perf.customers c
-JOIN perf.orders o ON o.customer_id = c.customer_id
-WHERE o.created_at >= TIMESTAMP '2024-01-01'
-  AND o.status IN ('paid','shipped','delivered')
-GROUP BY c.customer_id, c.full_name
-HAVING SUM(o.total_amount) > 50000
-ORDER BY total DESC
-LIMIT 20;
