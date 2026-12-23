@@ -11,34 +11,31 @@ ORDER BY o.created_at DESC
 LIMIT 50;
 
 EXPLAIN (ANALYZE, BUFFERS)
+WITH delivered_orders AS (
+    SELECT o.order_id
+    FROM perf.orders o
+    WHERE o.status = 'delivered'
+      AND o.created_at >= TIMESTAMP '2024-01-01'
+)
 SELECT cat.name, SUM(oi.quantity * oi.unit_price) AS revenue
-FROM perf.orders o
-JOIN perf.order_items oi ON oi.order_id = o.order_id
+FROM delivered_orders d
+JOIN perf.order_items oi ON oi.order_id = d.order_id
 JOIN perf.products p ON p.product_id = oi.product_id
 JOIN perf.categories cat ON cat.category_id = p.category_id
-WHERE o.status = 'delivered'
-  AND o.created_at >= TIMESTAMP '2024-01-01'
 GROUP BY cat.name
 ORDER BY revenue DESC;
 
 EXPLAIN (ANALYZE, BUFFERS)
+WITH cat_products AS (
+    SELECT product_id, name
+    FROM perf.products
+    WHERE category_id = 5
+)
 SELECT p.product_id, p.name, SUM(oi.quantity) AS sold
-FROM perf.products p
+FROM cat_products p
 JOIN perf.order_items oi ON oi.product_id = p.product_id
 JOIN perf.orders o ON o.order_id = oi.order_id
 WHERE o.status <> 'cancelled'
-  AND p.category_id = 5
 GROUP BY p.product_id, p.name
 ORDER BY sold DESC
-LIMIT 20;
-
-EXPLAIN (ANALYZE, BUFFERS)
-SELECT c.customer_id, c.full_name, SUM(o.total_amount) AS total
-FROM perf.customers c
-JOIN perf.orders o ON o.customer_id = c.customer_id
-WHERE o.created_at >= TIMESTAMP '2024-01-01'
-  AND o.status IN ('paid','shipped','delivered')
-GROUP BY c.customer_id, c.full_name
-HAVING SUM(o.total_amount) > 50000
-ORDER BY total DESC
 LIMIT 20;
